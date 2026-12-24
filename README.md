@@ -1,14 +1,16 @@
 # blender-anime-reconstruction
 
-由動漫角色設定圖，從零建立可編輯的 Blender 角色和 GLB 的 AI 技能（Claude Code Skill）。
+由動漫角色設定圖，從零建立可編輯的 Blender 角色和 GLB 的 AI 技能，**Claude Code 和 Codex 都可以安裝**。
 
-*English: a Claude Code skill (written in Traditional Chinese) that builds an editable Blender character and a GLB from anime character sheets. One tested run: 6 drawings, about 2 hours, about 3% of a weekly Max 5x limit (estimate), judged "usable after small repairs" by AI reviewers. No rig, physics or animation.*
+方法的前身和第一版由 **ChatGPT** 摸索和整理出來，之後由 **Claude** 換角色實測並擴充。詳見 [製作與鳴謝](#製作與鳴謝)。
+
+*English: a skill for Claude Code and Codex (written in Traditional Chinese) that builds an editable Blender character and a GLB from anime character sheets. ChatGPT worked out the method and wrote the first version; Claude tested it on new characters and extended it. One measured run in Claude Code: 6 drawings, about 2 hours, about 3% of a weekly Max 5x limit (estimate), judged "usable after small repairs" by AI reviewers. No rig, physics or animation.*
 
 ![八個方向](docs/body.jpg)
 
 ## 實測成果
 
-2026-12-25 用六張 AI 生成的設定圖（全身、頭部、頭髮、衣裝、飾物、細節）由零做出一名角色。沒有用舊模型或現成人體底模。
+2026-12-25 在 Claude Code 用六張 ChatGPT 生成的設定圖（全身、頭部、頭髮、衣裝、飾物、細節）由零做出一名角色。沒有用舊模型或現成人體底模。
 
 每張圖由左至右：設定圖、模型、設定圖線稿疊在模型上。
 
@@ -46,14 +48,20 @@
 | 電腦 | RTX 4090、Ryzen 9800X3D、Windows 11、Blender 5.2.2 |
 | 付費服務 | 沒有 |
 
-**額度是推算，不是官方讀數。** 開工前沒有記下讀數，所以用本機紀錄算出這次佔該週總用量的比例，再乘以 App 顯示的已用百分比。其他方案沒有試過。角色越複雜、修補輪數越多，用量越高。想知道自己的數字，開工前和完工後各看一次用量頁。
+**額度是推算，不是官方讀數。** 開工前沒有記下讀數，所以用本機紀錄算出這次佔該週總用量的比例，再乘以 App 顯示的已用百分比。這些數字只來自 Claude Code。Codex 的時間和額度，以及 Claude 的其他方案，都未有紀錄。角色越複雜、修補輪數越多，用量越高。想知道自己的數字，開工前和完工後各看一次用量頁。
 
 ## 安裝
 
-需要 Claude Code、Blender（5.2 試過）、Python 3.10 以上和 Node 18 以上。
+需要 Claude Code 或 Codex，另加 Blender（5.2 試過）、Python 3.10 以上和 Node 18 以上。
 
 1. 下載這個倉庫。
-2. 把裏面的 `blender-anime-reconstruction` 資料夾（有 `SKILL.md` 那個）複製到 `~/.claude/skills/`。Windows 是 `C:\Users\你的名稱\.claude\skills\`。
+2. 把裏面的 `blender-anime-reconstruction` 資料夾（有 `SKILL.md` 那個）複製到技能資料夾：
+
+   | 工具 | macOS／Linux | Windows |
+   |---|---|---|
+   | Claude Code | `~/.claude/skills/` | `C:\Users\你的名稱\.claude\skills\` |
+   | Codex | `~/.codex/skills/` | `C:\Users\你的名稱\.codex\skills\` |
+
 3. 安裝工具用到的套件：
 
 ```text
@@ -63,14 +71,20 @@ npm install three@0.172 playwright-core
 
 `npm` 那一行在你的工作資料夾執行。拍照工具會用電腦已有的 Edge 或 Chrome。
 
-技能另附 `agents/openai.yaml` 給 ChatGPT／Codex 讀取，但上面的成果只在 Claude Code 做過。文中提到的 `$studio-3d-qa`、`$blender-core`、`$blender-asset-qa` 是選用的配套，不在這個倉庫，沒有也能做。
+`agents/openai.yaml` 是給 Codex 顯示名稱和預設提示用的。文中提到的 `$studio-3d-qa`、`$blender-core`、`$blender-asset-qa` 是選用的配套，不在這個倉庫，沒有也能做。
 
 ## 使用
 
-把設定圖放進一個資料夾，然後對 Claude Code 說：
+把設定圖放進一個資料夾，然後在 Claude Code 說：
 
 ```text
 /blender-anime-reconstruction 用 D:\my-character 裏的設定圖從零建模，完成後記錄所需時間
+```
+
+在 Codex 說：
+
+```text
+$blender-anime-reconstruction 用 D:\my-character 裏的設定圖從零建模，完成後記錄所需時間
 ```
 
 設定圖越齊、越一致，結果越好。建議有：
@@ -100,6 +114,14 @@ npm install three@0.172 playwright-core
 | `docs/` | 上面的示範圖 |
 
 示範角色的模型檔和製作程式不在這個倉庫。
+
+## 製作與鳴謝
+
+| 誰 | 做了甚麼 |
+|---|---|
+| **ChatGPT**（Codex） | 先摸索出這套建模方法，並由自己的建模紀錄整理成第一版：多視圖配準與面形、髮束衣裝與手、重測規則，以及封存、比較、深度修正和髮束四個工具。上面示範用的設定圖也是它生成的 |
+| **Claude**（Claude Code） | 用第一版換角色實測，再擴充成第二版：分工、畫面、毛病對照表，以及預覽、拍照、鏡位、減面和檢查工具。上面的示範角色也由它建模 |
+| **cclodty** | 發起、提供素材和方向、安排兩邊測試、最後評分 |
 
 ## 授權
 
