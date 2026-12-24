@@ -1,0 +1,4 @@
+interface:
+  display_name: "動漫角色多視圖建模"
+  short_description: "由多視圖及可選法線資料，在 Blender 重建角色並驗證形體與質量"
+  default_prompt: "使用 $blender-anime-reconstruction，依這次提供的角色設定圖從零建模。加三名助手，做頭髮的用 max，其他用 high，保留各階段的同鏡位證據。"

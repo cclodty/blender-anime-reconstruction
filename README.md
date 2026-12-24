@@ -1,0 +1,106 @@
+# blender-anime-reconstruction
+
+由動漫角色設定圖，從零建立可編輯的 Blender 角色和 GLB 的 AI 技能（Claude Code Skill）。
+
+*English: a Claude Code skill (written in Traditional Chinese) that builds an editable Blender character and a GLB from anime character sheets. One tested run: 6 drawings, about 2 hours, about 3% of a weekly Max 5x limit (estimate), judged "usable after small repairs" by AI reviewers. No rig, physics or animation.*
+
+![八個方向](docs/body.jpg)
+
+## 實測成果
+
+2026-12-25 用六張 AI 生成的設定圖（全身、頭部、頭髮、衣裝、飾物、細節）由零做出一名角色。沒有用舊模型或現成人體底模。
+
+每張圖由左至右：設定圖、模型、設定圖線稿疊在模型上。
+
+![全身對照](docs/compare_body.jpg)
+![頭部對照](docs/compare_head.jpg)
+
+| 項目 | 結果 |
+|---|---|
+| 交出的東西 | `.blend`、`.glb`、單檔網頁預覽 |
+| 模型 | 高 1.70 米，106 件，258,534 個三角面，五個可調表情 |
+| 重開檢查 | 兩個格式的名稱、數目、尺寸一致，表情可以還原 |
+| AI 評審 | 兩輪共四位，全部判「小修後可用」 |
+| 委託人的看法 | 整體約 8 至 9 分（10 分滿分），表情還原度稍欠 |
+
+評審是同一個模型的獨立對話，不是真人。第二輪之後再修了一次，定版沒有重評。
+
+<details>
+<summary>更多圖：頭部、表情、白模</summary>
+
+![頭部](docs/head.jpg)
+![表情](docs/expressions.jpg)
+![白模](docs/clay.jpg)
+
+</details>
+
+## 需要多少時間和額度
+
+| 項目 | 數字 |
+|---|---|
+| 總時間 | 2 小時 3 分鐘，其中約 32 分鐘在等助手和評審 |
+| 額度 | **Claude Max 5x 一週額度的約 3%**（推算，範圍 2.9–3.3%） |
+| 模型 | Claude Opus 5.6，主對話加最多三名同時工作的助手 |
+| 思考強度 | 馬尾用 `max`，其他助手和評審用 `high` |
+| token | 輸出約 111 萬，寫入快取約 561 萬，讀取快取約 9,536 萬 |
+| 電腦 | RTX 4090、Ryzen 9800X3D、Windows 11、Blender 5.2.2 |
+| 付費服務 | 沒有 |
+
+**額度是推算，不是官方讀數。** 開工前沒有記下讀數，所以用本機紀錄算出這次佔該週總用量的比例，再乘以 App 顯示的已用百分比。其他方案沒有試過。角色越複雜、修補輪數越多，用量越高。想知道自己的數字，開工前和完工後各看一次用量頁。
+
+## 安裝
+
+需要 Claude Code、Blender（5.2 試過）、Python 3.10 以上和 Node 18 以上。
+
+1. 下載這個倉庫。
+2. 把裏面的 `blender-anime-reconstruction` 資料夾（有 `SKILL.md` 那個）複製到 `~/.claude/skills/`。Windows 是 `C:\Users\你的名稱\.claude\skills\`。
+3. 安裝工具用到的套件：
+
+```text
+pip install pillow numpy scipy
+npm install three@0.172 playwright-core
+```
+
+`npm` 那一行在你的工作資料夾執行。拍照工具會用電腦已有的 Edge 或 Chrome。
+
+技能另附 `agents/openai.yaml` 給 ChatGPT／Codex 讀取，但上面的成果只在 Claude Code 做過。文中提到的 `$studio-3d-qa`、`$blender-core`、`$blender-asset-qa` 是選用的配套，不在這個倉庫，沒有也能做。
+
+## 使用
+
+把設定圖放進一個資料夾，然後對 Claude Code 說：
+
+```text
+/blender-anime-reconstruction 用 D:\my-character 裏的設定圖從零建模，完成後記錄所需時間
+```
+
+設定圖越齊、越一致，結果越好。建議有：
+
+- 全身正面、側面、背面，加一張斜面
+- 頭部放大圖，同樣幾個角度
+- 頭髮、衣裝和飾物的分件圖
+- 一段文字，寫明身高、用途、要哪些表情，以及圖與圖矛盾時以哪張為準
+
+想要還原度高的表情，請一併畫出來。這次的設定圖沒有畫，五個表情是 AI 自行推斷的，也是委託人認為稍弱的部分。
+
+## 已知限制
+
+- 頭髮最弱。後斜面和正側面不及正面。這次馬尾根部偏闊，辮子比原圖鬆，側面裙褶偏直。
+- 沒有做過骨架、物理和動作。
+- `.glb` 只帶形狀、貼圖和表情。兩段明暗和描線要在引擎內另寫着色器，可參考 `assets/preview.mjs`。
+- 只在一部 Windows 電腦試過。每個角色的結果會不同。
+- 製作的對話之前做過其他頭部模型，不是完全隔離的測試。
+
+## 內容
+
+| 位置 | 內容 |
+|---|---|
+| `blender-anime-reconstruction/SKILL.md` | 製作次序、停手準則、實測依據 |
+| `…/references/` | 分工、配準與面形、頭髮衣裝與手、畫面、毛病對照表、驗收、工具用法 |
+| `…/scripts/`、`…/assets/` | 對照、拍照、髮束、減面、檢查和預覽工具 |
+| `docs/` | 上面的示範圖 |
+
+示範角色的模型檔和製作程式不在這個倉庫。
+
+## 授權
+
+[MIT](LICENSE)。可以自由使用、修改和商用，保留版權聲明就可以。預覽工具會把 three.js（MIT）嵌入你產生的網頁，three.js 本身不隨附。
