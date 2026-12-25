@@ -15,7 +15,10 @@
 | 7 | `thin.py`、`survey.py` | Blender 5.2 試過 |
 | 8 | `quiet.py` | Python 標準庫，只在 Windows 試過 |
 | 9 | `ink.py`、`blind.py`、`same.py` | Python，前兩個另需 NumPy、SciPy、Pillow 10.1 以上 |
-| 9 | `faces.py`、`facerig.py` | Blender 5.2 試過 |
+| 9 | `faces.py`、`facerig.py` | Blender 5.2 試過。`faces.py` 和 `weights.py` 放在同一層 |
+| 9 | `weights.py` | Python 標準庫 |
+| 10 | `sections.py`、`aperture.py`、`strokes.py` | Python、NumPy，可在 Blender 內匯入 |
+| 10 | `iris.py` | Python、Pillow 10.1 以上 |
 
 ## 1　只封存指定檔案
 
@@ -151,6 +154,7 @@ bpy.ops.export_scene.gltf(filepath="out/actor.glb", export_format="GLB", export_
 
 - `light` 是亮部顏色，`shade` 是暗部除以亮部，各寫紅、綠、藍三個數，按 sRGB 0 至 1 計。純色材質的亮部取自 Principled BSDF 的 Base Color，要把同一顏色換成線性值填進去。`light` 只在有貼圖時使用，作用是避免貼圖上已畫的暗部再暗一次。它只代表一種底色，貼圖還有條紋時要分開材質，或不寫 `light` 而且不在貼圖畫暗部。
 - `onepage.mjs` 把 three.js、模型和 `assets/preview.mjs` 嵌成一個網頁，雙擊就能開，不需要伺服器。可以轉動，切換成品、白模、線框、法線、頭髮，並由模型的形態鍵自動產生表情滑桿。
+- 開頁時按檔案實際權重初始化。只有一個預設開啟就同步選中及強度，多個預設同時開啟則保留混合，不選任何單一按鈕。若各節點同名值不同或超出 0 至 1，先顯示原貌和提示，按「全部還原」才可同步操作。複製按鈕保存兩位小數，精確驗證用原檔。
 - 形態鍵名稱含底線的會當作單項，例如 `眉_上抬`。模型有單項時，其他形態鍵變成按鈕，單項按底線前的字分組成滑桿。沒有單項就全部是滑桿。規則由 `fine` 設定。面板另有全部還原、複製數值和自動眨眼，`blink` 是眨眼用的形態鍵名。
 - `--refs views.json` 加一個「對照原圖」按鈕，鏡頭會轉到該圖的角度。整張設定圖會嵌進網頁，不想外傳就不要用。
 - 臉部常用的四項設定，單位是米，座標用 GLB 的 `x` 左、`y` 上、`z` 前：
@@ -175,7 +179,9 @@ node S/shoot.mjs out/preview.html bald --free "front=0,0,1.5,1.2" --free "side=9
 ```
 
 - `--views` 使用設定圖的鏡位。`--free` 依次是轉角、俯仰、注視高度、距離和可選的橫移，單位是度和米，俯仰為正即由上望下。畫面高度約為距離的 0.35 倍，看頭部用 1.2 米左右。`--size 700x700` 改變照片大小。
-- `--expr moods`、`--expr all` 或 `--expr 閉眼,微笑` 令每個 `--free` 鏡位先拍一張平靜，再逐個表情各拍一張，檔名是「鏡位_表情」。`moods` 不包括單項。
+- 在 `--expr` 拍攝加 `--weight 0.5` 可試半量，接受 0 至 1，預設 1。每組另設輸出資料夾，以免同名覆蓋。只對 `--free` 逐鍵照片生效。實際頁面的餘量限制和眨眼另做播放測試。
+- 兩個可選顯示參數見[描線](look.md#描線)。`"overFade": [30, 55, 8, 22]` 表示正向 +Z、上方 +Y 的模型水平轉角 30 至 55 度、俯仰 8 至 22 度逐步撤銷透眉。每對角度由 0 到 90 遞增，按原畫實測。只在已開 `over` 時生效。`"silhouetteOnly": "^(Head|Eye|Lash|Iris|Brow)"` 按物件名選擇共用描線遮罩。兩項預設均關閉。
+- `--expr moods`、`--expr all` 或 `--expr 閉眼,微笑` 令每個 `--free` 鏡位先拍一張平靜，再逐個表情各拍一張，檔名是「鏡位_表情」。`moods` 不包括單項。同一批拍攝若鏡位和鍵名組合有撞名（包括 `calm` 或大小寫），第二張起加 `__2`、`__3` 等後綴。跨批使用新資料夾。
 - `--mode` 可寫 `toon`（成品，預設）、`clay`（白模）、`wire`（線框）、`normal`（法線）和 `mask`（剪影）。`--do` 可隱藏頭髮或設定表情，例如 `--do "setExpr({'微笑':1})"`。
 - `normal` 照片紅向右、綠向上、藍向鏡頭，可直接給 `compare.py normal`，加 `--test-key 201 203 208 4 --test-green up`，即預覽頁的底色。
 請人評審時，用以下四條指令拍齊整套圖，鏡位和版面每次相同。`1.47` 換成瞳孔離地的高度，單位是米：
@@ -223,6 +229,10 @@ python S/quiet.py watch work/load.csv --minutes 60
 
 ## 9　臉部精修和表情驗收
 
+先看未重設的原檔。用 `python S/weights.py out/actor.glb` 檢查 GLB 或 glTF 預設是否中性。節點權重優先於網格權重，兩者都省略才作全零。檢查所有含網格的節點，包含未在當前場景顯示的部分。無形態鍵會列出 0，仍須由 `faces.py` 按委託確認要求的鍵齊全。這是載入值檢查，不含動畫軌跡及其他 glTF 規格。
+
+若交付時刻意擺好表情，在 `faces.json` 加如 `"initial_weights": {"微笑": 0.35}`。未列的表情預設是 0。`faces.py` 在第一次寫值前，將原始檔、控制物件及重開的鍵值記在每個檔案的 `initial`，不符會失敗。這項檢查以同名控制同步驅動同名形態鍵為前提，非線性控制或不同的對應表要另外量度。獨立執行 `weights.py` 時預設全零，程式介面 `inspect_weights(document(path), expected)` 可傳入自訂值。
+
 次序和判斷見 [表情精修與驗收](expression.md)。
 
 ```text
@@ -233,6 +243,7 @@ python S/same.py before.glb after.glb --may "^(Head|Brow|Lash|Eye|Iris|Mouth)"
 blender -b --factory-startup --python-exit-code 1 --python S/faces.py -- faces.json work/faces.json out/actor.blend out/actor.glb
 ```
 
+- 第 4 版報告同時輸出未平移的 `fixed_parts`、`fixed_mean` 及搜尋後的 `parts`、`mean`、`shift`。主要判斷看固定位置。控制台和疊圖仍顯示搜尋結果，要固定疊圖就把 shift 設為 0。不同報告先核對 `protocol` 的鏡位表、區框和原圖 SHA-256、照片尺寸、暗度及截斷距離，再另核對燈光、材質、可見物件和相機。條件不一就以同一套輸入重拍重算。一次比較的各版須用相同尺寸。
 - `ink.py` 量兩邊墨線的平均距離，單位是設定圖的像素，數字越小越接近。`parts.json` 每個鏡位列出部位和框 `[左, 上, 右, 下]`，用設定圖檔案的像素。`shift` 是容許左右找最佳位置的像素，給中線不準的斜面圖和側面圖用，每個版本都用同一範圍。正面不要加。
 
 ```json
@@ -244,18 +255,19 @@ blender -b --factory-startup --python-exit-code 1 --python S/faces.py -- faces.j
 - `faces.py` 需要一份 `faces.json`，分三部分。`marks` 在平靜的臉上找點，`measures` 把點變成數字，`rules` 是每個表情最少要改變多少毫米。座標用米，`x` 左、`y` 上、`z` 前：
 
 ```json
-{"control": "表情控制",
+{"control": "表情控制", "match_mm": 0.05,
  "marks": {
   "corner": {"object": "Mouth", "material": "^ink_lip$", "box": [[0, 1], null, null], "end": ["x", "max", 0.0008]},
   "lip": {"object": "Mouth", "material": "^ink_lip$", "box": [[-0.0012, 0.0012], null, null]},
-  "upper": {"object": "Lash_L", "box": [[0.030, 0.034], [1.50, 1.53], null]},
-  "lower": {"object": "Lash_L", "box": [[0.030, 0.034], [1.47, 1.50], null]}},
+  "upper": {"object": "UpperEdge", "box": [[0.01, 0.02], null, null]},
+  "lower": {"object": "LowerEdge", "box": [[0.01, 0.02], null, null]}},
  "measures": {"corner": {"y": "corner"}, "width": {"x": "corner"}, "mouth": {"tall": "lip"}, "eye": {"gap": ["upper", "lower"]}},
- "rules": {"微笑": {"corner": 2.5, "width": 2.5}, "閉眼": {"eye": -10}, "張嘴": {"mouth": [8, 25]}}}
+ "rules": {"微笑": {"corner": 1, "width": 2}, "閉眼": {"eye": -7}, "張嘴": {"mouth": [6, 12]}}}
 ```
 
 - 以上數字只示範語法，要由當次模型讀出。`box` 依次是三個軸的範圍，`null` 是不限。`end` 只留最外側的點。量法有 `x`、`y`、`z`（平均位置）、`wide`、`tall`、`deep`（範圍大小）和 `gap`（第一組的最低點減第二組的最高點）。門檻寫正數即最少增加，寫負數即最少減少，寫兩個數即介乎其間。上例的 `width` 是由中軸到一邊口角。
 - 每個形態鍵都要有門檻，漏了會報錯。它同時檢查一半強度是否在正中間，以及還原後有沒有頂點移動。`control` 是 `.blend` 內的控制物件名，直接用形態鍵時整行刪去。每次先看輸出的 `points`，確認每個標記真的找到想要的點。
+- 兩檔核對時在計劃最外層加 `match_mm`，數值用預先訂明的非負毫米容差。以首檔為準，比較中性量測及每個表情相對位移，精度為報告的 0.01 毫米。即使兩檔各自過門檻，超差也會在 problems 報錯並以非零狀態結束。若未填，只分別核對規則。這項檢查不能證明所有頂點一致，UV 接縫拆點可能改變平均位置，先核對所取標記。
 - `faces.py` 會暫時關掉修改器才量，所以量的是形態鍵本身。
 
 ```text
@@ -276,3 +288,13 @@ rig["ink"](bpy.data.objects["Head"], 0.0016)          # 臉的描線
 ```
 
 - 控制物件的自訂屬性由 0 至 1，同名形態鍵全部跟隨，不需要允許執行程式碼。`in_front` 以場景目前的鏡頭計算，沒有鏡頭就不要加。
+
+
+## 10　從當次設定圖製作臉部
+
+依 [中性臉](neutral.md) 的次序使用。每個工具均有獨立說明和合成示例或函式。製作程式保留在該次工作區。
+
+1. [截面和眼面](sections.md)　`python S/sections.py plan.json fit.json`，匯入 `surface` 和 `plane` 給網格取深度。
+2. [眼口開孔](aperture.md)　`patch` 接回預留的邊界，`lips` 控制上下唇，`on_skin` 在變形後的三角面取深度。`morph_minimum` 查單段投影反摺，`morph_transitions` 可批量檢查所有姿勢配對或指定路徑。
+3. [筆帶](strokes.md)　`band` 或 `ribbon` 做每個姿勢，`poses` 輸出共用索引的 Blender 座標。只轉一次座標。
+4. [虹膜](iris.md)　`python S/iris.py iris-plan.json iris.png`，按圖層、裁框及光向設定眼碟 UV。只有採色才加 `--reference`。

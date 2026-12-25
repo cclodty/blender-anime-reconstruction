@@ -5,9 +5,11 @@
 faces.json (metres, x = the character's left, y = up, z = front; all marks are looked up in the calm face):
   {"control": "表情控制",                             optional: object of the .blend whose custom properties drive the shape keys
    "marks":    {"corner": {"object": "Mouth", "material": "ink_lip", "box": [[0, 1], null, null], "end": ["x", "max", 0.0008]},
-                "upper":  {"object": "Lash_L", "box": [[0.03, 0.034], [1.50, 1.53], null]}, …},
+                "upper":  {"object": "UpperEdge", "box": [[0.01, 0.02], null, null]}, …},
    "measures": {"corner": {"y": "corner"}, "eye": {"gap": ["upper", "lower"]}, "mouth": {"tall": "lip_middle"}, "look": {"x": "iris"}, …},
-   "rules":    {"微笑": {"corner": 2.5}, "閉眼": {"eye": -10}, "張嘴": {"mouth": [8, 20]}, …}}
+   "rules":    {"微笑": {"corner": 1}, "閉眼": {"eye": -7}, "張嘴": {"mouth": [6, 12]}, …},
+   "initial_weights": {},                        defaults to neutral. List intended nonzero values by key
+   "match_mm": 0.05}  optional tolerance between two or more files, on reported metrics
 mark:     points of one object, narrowed by material, box (null = no limit) and end (axis, max or min, how far from the outermost point still counts)
 measure:  x, y, z = mean place of a mark; wide, tall, deep = its extent; gap = lowest point of the first minus highest point of the second
 rule:     change against the calm face at full strength, in mm. 2.5 = at least +2.5, -10 = at least 10 less, [8, 20] = between
@@ -16,6 +18,8 @@ Every shape key needs a rule. Half strength must lie exactly in the middle, and 
 import json
 import re
 import sys
+from pathlib import Path
+import importlib.util
 
 import bpy
 import numpy as np
@@ -123,9 +127,56 @@ def run(file, put, names):
     return dict(calm_mm={k: round(v, 2) for k, v in base.items()}, points={k: len(m[1]) for k, m in marks.items()}, table=table)
 
 
+# Check before put(k,0) resets the evidence. Some importers ignore initial GLB
+# values, so inspect the file directly as well as Blender's evaluated weights.
+spec = importlib.util.spec_from_file_location("morph_weights", Path(__file__).with_name("weights.py"))
+weights = importlib.util.module_from_spec(spec)
+was_disabled = sys.dont_write_bytecode
+try:
+    sys.dont_write_bytecode = True
+    spec.loader.exec_module(weights)
+finally:
+    sys.dont_write_bytecode = was_disabled
+initial = plan.get("initial_weights", {})
+if not isinstance(initial, dict) or set(initial) - set(plan["rules"]):
+    raise ValueError("each initial weight must refer to a declared expression")
+initial = {k: weights.number(v) for k, v in initial.items()}
+
+
+def check_initial(file, control):
+    bpy.context.view_layer.update()
+    sampled, issues = {}, []
+    def verify(label, key, value):
+        want = initial.get(key, 0.)
+        if abs(weights.number(value)-want) > 1e-6:
+            issues.append(f"{label} / {key} opened at {value:g}, expected {want:g}")
+    for obj in keyed():
+        blocks = obj.data.shape_keys.key_blocks[1:]
+        sampled[obj.name] = {b.name: b.value for b in blocks}
+        for b in blocks:
+            verify(obj.name, b.name, b.value)
+    result = dict(imported=sampled)
+    if control:
+        state = result["control"] = dict(name=control.name, weights={}, missing=[])
+        for key in plan["rules"]:
+            if key not in control:
+                state["missing"].append(key)
+                issues.append(f"missing control property {key}")
+            else:
+                state["weights"][key] = weights.number(control[key])
+                verify(control.name, key, control[key])
+    if file.lower().endswith((".glb", ".gltf")):
+        raw = weights.inspect_weights(weights.document(file), initial)
+        result["file"] = raw
+        issues.extend(raw["problems"])
+    bad.extend(f"{file}: {issue}" for issue in issues)
+    result["passed"] = not issues
+    return result
+
+
 for file in files:
     if file.lower().endswith(".blend"):
-        bpy.ops.wm.open_mainfile(filepath=file)
+        bpy.ops.wm.open_mainfile(filepath=file, load_ui=False, use_scripts=False)
     else:
         bpy.ops.wm.read_factory_settings(use_empty=True)
         bpy.ops.import_scene.gltf(filepath=file)
@@ -144,11 +195,31 @@ for file in files:
                 if b:
                     b.value = value
 
+    saved = check_initial(file, control)
     result[file] = r = run(file, put, names)
+    r["initial"] = saved
     t = r.get("table", {})
     print(f"== {file}: {sum(v['passed'] for v in t.values())} of {len(plan['rules'])} expressions pass")
     for k, v in t.items():
         print("  ", "ok " if v["passed"] else "NO ", k, {n: c for n, c in v["change_mm"].items() if abs(c) >= .3})
+if not files or not plan["rules"] or any(not rules for rules in plan["rules"].values()):
+    bad.append("need files and nonempty expression rules")
+if "match_mm" in plan:
+    tol = float(plan["match_mm"])
+    if not np.isfinite(tol) or tol < 0 or len(result)<2:
+        bad.append("match_mm requires nonnegative tolerance and two distinct files")
+    def metrics(r):
+        yield "Basis", r.get("calm_mm", {})
+        for key, row in r.get("table", {}).items():
+            yield key, row["change_mm"]
+    if result:
+        ref = dict(metrics(result[files[0]]))
+        for path in files[1:]:
+            for key, row in metrics(result[path]):
+                for name, value in row.items():
+                    diff = abs(value-ref.get(key, {}).get(name, float("nan")))
+                    if not np.isfinite(diff) or diff > tol+1e-9:
+                        bad.append(f"{path}: {key} {name} differs by {diff:.3f} mm from {files[0]}")
 json.dump(dict(files=result, problems=bad), open(report, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 print("problems:", *(bad or ["none"]), sep="\n  ")
 sys.exit(1 if bad else 0)

@@ -16,6 +16,8 @@ const C = Object.assign({
   edge: [['(^|_)(face|ear)(_|\\.|$)', -.60], ['.', .10]],                         // material name, cosine at which light turns into shade
   line: [['^Head', .6, .011], ['^Ear', .6, .003], ['^Collar$', -2.5, 0], ['.', .6, 0]],      // object name, how far the ink lies behind the edge: in line widths, in metres, and optionally times the width. Negative = one more line in front of close neighbours (cloth on skin)
   thin: [],                                                                      // finer line around a point: [object name, [x, y, z] in metres (glTF axes), radius, share of the width left in the middle]. For the nose
+  overFade: null,              // [full yaw, stop yaw, full pitch, stop pitch] in degrees, model facing +Z
+  silhouetteOnly: null,        // object regexp: guard all their interiors from their own inverted outlines
   over: null,                                                                    // [material name, metres]: drawn over what lies less than this in front of it. For brows below a fringe: ['^brow_', .04]
   ink: [],                                                                       // material name, linear RGB of the line before it is darkened. Default: the colour in light
   lineShare: .003, lineMax: .0028,                                               // line width: share of the picture height, but never more than this many metres
@@ -28,6 +30,19 @@ const C = Object.assign({
   sun: { turn: 21, height: 1.75, away: 2.2 },                                    // degrees to the viewer's left, metres above the middle, metres away
   views: {},                                                                     // name: [yaw, pitch, height, distance, sideways]; added to or replacing the computed ones
 }, window.SETTINGS || {}); C.sun = { turn: 21, height: 1.75, away: 2.2, ...C.sun };
+function viewBias(angles) {
+  if (angles == null) return '1.0';
+  if (!Array.isArray(angles) || angles.length !== 4 || !angles.every(Number.isFinite))
+    throw new Error('overFade expects four finite angles');
+  const [a,b,c,d] = angles;
+  if (!(0 <= a && a < b && b <= 90 && 0 <= c && c < d && d <= 90))
+    throw new Error('overFade needs increasing yaw and pitch pairs between 0 and 90 degrees');
+  // Third row of the view rotation is the camera's local +Z in world space.
+  const rad = Math.PI / 180, [ca,cb,sc,sd] = [Math.cos(a*rad),Math.cos(b*rad),Math.sin(c*rad),Math.sin(d*rad)].map(x => x.toFixed(8));
+  if (ca === cb || sc === sd) throw new Error('overFade angle interval too small');
+  return `smoothstep(${cb}, ${ca}, viewMatrix[2][2] / max(length(vec2(viewMatrix[0][2],viewMatrix[2][2])), 0.00001)) * (1.0-smoothstep(${sc}, ${sd}, abs(viewMatrix[1][2])))`;
+}
+const browBias = viewBias(C.overFade);
 const is = r => { const e = new RegExp(r); return s => e.test(s || ''); }, pick = (table, s) => (table.find(([r]) => new RegExp(r).test(s || '')) || []).slice(1);
 
 document.head.append(Object.assign(document.createElement('style'), { textContent: `
@@ -73,7 +88,7 @@ function toon(src, shade, unlit, edge, light) {      // light = colour of a pain
   const two = src.side === THREE.DoubleSide, m = new THREE.MeshToonMaterial({ color: src.color, map: src.map, side: src.side, shadowSide: two ? THREE.DoubleSide : THREE.FrontSide }); m.name = src.name; if (m.map) m.map.anisotropy = 8;
   const near = C.over && new RegExp(C.over[0]).test(src.name) ? +C.over[1] : 0; if (near) m.side = THREE.FrontSide;      // only the depth moves towards the viewer, the place in the picture stays
   m.onBeforeCompile = s => {
-    if (near) s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n{ vec4 q = projectionMatrix * vec4(mvPosition.xy, mvPosition.z + ${near.toFixed(4)}, 1.); gl_Position.z = q.z / q.w * gl_Position.w; }`);
+    if (near) s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n{ vec4 q = projectionMatrix * vec4(mvPosition.xy, mvPosition.z + ${near.toFixed(4)} * ${browBias}, 1.); gl_Position.z = q.z / q.w * gl_Position.w; }`);
     Object.assign(s.uniforms, slopeU, { uShade: { value: shade }, uEdge: { value: edge }, uDark: { value: light ? light.clone().multiply(shade) : new THREE.Color(9, 9, 9) } });
     s.fragmentShader = s.fragmentShader.replace('#include <gradientmap_pars_fragment>', toonFn).replace('#include <common>', '#include <common>\nuniform vec3 uShade, uDark;')
       .replace('vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;', unlit ? 'vec3 outgoingLight = diffuseColor.rgb;'
@@ -185,6 +200,14 @@ new GLTFLoader().parse(window.GLB(), '', g => {
       if (sink < 0) {      // never drawn over the part itself (stencil), otherwise the ink of the far side shows through thin cloth
         p.near = child(outline(c, sink, 0, wide)); p.near.renderOrder = 1; Object.assign(p.toon, { stencilWrite: true, stencilRef: 1, stencilZPass: THREE.ReplaceStencilOp }); Object.assign(p.near.material, { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc });
       } }
+    if (C.silhouetteOnly && is(C.silhouetteOnly)(name)) {
+      // Bit 0 still marks the existing near-ink pass. Reserve bit 1 for this group.
+      Object.assign(p.toon, { stencilWrite: true, stencilRef: p.near ? 3 : 2, stencilZPass: THREE.ReplaceStencilOp });
+      for (const l of [p.line, p.near]) if (l) {
+        l.renderOrder = 1;
+        Object.assign(l.material, { stencilWrite: true, stencilRef: 2, stencilFuncMask: 2, stencilWriteMask: 0, stencilFunc: THREE.NotEqualStencilFunc });
+      }
+    }
     p.wire = child(wire); p.wire.visible = false; parts.push(p);
   }
   const hem = C.hem && parts.find(p => is(C.hem)(p.name)); if (hem) hemRing(hem.mesh);
@@ -204,8 +227,29 @@ ${refs.length ? `<figure id="ref" hidden><canvas></canvas><figcaption>${refs.map
   $$('[data-view]').forEach(b => { b.onclick = () => view(b.dataset.view); }); $$('[data-mode]').forEach(b => { b.onclick = () => setMode(b.dataset.mode); }); $$('[data-key]').forEach(e => { e.oninput = () => setExpr({ [e.dataset.key]: +e.value }); });
   if (all.length) {
     const press = m => { mood.name = m; $$('[data-mood]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mood === m)); }, aim = () => { for (const k of moods) mood.goal[k] = k === mood.name ? +$('#power').value : 0; };
+    // Match the first displayed pose, including a node overriding its mesh.
+    // One common slider cannot represent conflicting per-node defaults.
+    const initial = new Map();
+    let conflict = false;
+    for (const { mesh } of parts) for (const [k,i] of Object.entries(mesh.morphTargetDictionary || {})) {
+      const v = mesh.morphTargetInfluences[i];
+      if (!Number.isFinite(v) || v < 0 || v > 1 || (initial.has(k) && Math.abs(initial.get(k)-v)>1e-6)) conflict = true;
+      initial.set(k,v);
+    }
+    const fields = $$('aside input, aside button:not(#reset)');
+    if (conflict) {
+      const label = document.createElement('p');
+      label.id = 'weight-warning'; label.textContent = '檔案含不同步或超出 0 至 1 的初始值。按「全部還原」後可一起調校。';
+      $('aside').prepend(label); fields.forEach(e => { e.disabled = true; }); press(null);
+    } else {
+      mood.now = Object.fromEntries(initial);
+      $$('[data-key]').forEach(e => { e.value = initial.get(e.dataset.key); });
+      const liveMoods = moods.filter(k => initial.get(k) > 0);
+      press(liveMoods.length > 1 ? null : liveMoods[0] || '');
+      if ($('#power') && liveMoods.length === 1) $('#power').value = initial.get(liveMoods[0]);
+    }
     $$('[data-mood]').forEach(b => { b.onclick = () => { press(b.dataset.mood); aim(); }; }); if ($('#power')) $('#power').oninput = aim;
-    $('#reset').onclick = () => { press(''); mood.goal = {}; if ($('#power')) $('#power').value = 1; setExpr(Object.fromEntries(all.map(k => [k, 0]))); };
+    $('#reset').onclick = () => { $('#weight-warning')?.remove(); fields.forEach(e => { e.disabled = false; }); press(''); mood.goal = {}; if ($('#power')) $('#power').value = 1; setExpr(Object.fromEntries(all.map(k => [k, 0]))); };
     $('#copy').onclick = async () => {
       const s = JSON.stringify(Object.fromEntries(all.map(k => [k, +(mood.goal[k] ?? mood.now[k] ?? 0).toFixed(2)]).filter(([, v]) => v > 0)));
       try { await navigator.clipboard.writeText(s); } catch { const a = document.createElement('textarea'); a.value = s; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); }

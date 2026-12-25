@@ -4,7 +4,7 @@
 
 方法的前身和第一版由 **ChatGPT** 摸索和整理出來，之後由 **Claude** 換角色實測並擴充。詳見 [製作與鳴謝](#製作與鳴謝)。
 
-*English: a skill for Claude Code and Codex (written in Traditional Chinese) that builds an editable Blender character and a GLB from anime character sheets. ChatGPT worked out the method and wrote the first version; Claude tested it on new characters and extended it. One measured run in Claude Code: 6 drawings, about 2 hours, about 3% of a weekly Max 5x limit (estimate), judged "usable after small repairs" by AI reviewers. Version 3 adds a chapter and tools for refining and accepting facial expressions, tried on one more character. No rig, physics or animation.*
+*English: a skill for Claude Code and Codex (written in Traditional Chinese) that builds an editable Blender character and a GLB from anime character sheets. ChatGPT worked out the method and wrote the first version; Claude tested it on new characters and extended it. One measured run in Claude Code: 6 drawings, about 2 hours, about 3% of a weekly Max 5x limit (estimate), judged "usable after small repairs" by AI reviewers. Versions 4 and 5 add multi-view face fitting, illustrated eyes, default-weight and in-between checks. A separate Codex run took about 1 h 48 min to the first preview. The account-wide weekly meter moved by 9 percentage points during that interval. The examples have facial morphs and a static body.*
 
 ![八個方向](docs/body.jpg)
 
@@ -64,7 +64,32 @@
 
 </details>
 
+## 第 4、5 版及 Codex 換角實測
+
+第 4 版將截面、眼窩、口眼開孔、線條及虹膜貼圖整理成可以重用的工具。2026-12-25 再用 Codex 換一名新角色，由六張新生成的設定圖和空場景開始。沒有套用之前的角色網格或量尺。製作對話已有同類角色的經驗，這次屬換角測試。
+
+- **試看結果**　委託人看過互動版後評為 9／10。這是單一作品的主觀評價。兩輪共四名 AI 評審看過修訂前的靜態圖，都認為小修後可用。定稿沒有再交同一批評審評分。
+- **定稿**　高約 1.644 米，158 件網格，477,731 個三角面。八個表情預設及十九個單項控制。身體維持站姿。純側面無髮飾一側的髮尖較設定短。不同視圖的領巾畫法有差異，背面按全身圖處理。
+- **檔案驗證**　Blender 重開工程及在空場景匯入 GLB，兩檔的 27 項表情通過預定變形、半量及復位檢查。Godot 4.7.2 無畫面匯入讀回全部網格及控制。由封存的程式與素材重建後，GLB 及離線 HTML 各自與定稿逐位元相同。工程檔以重開及量度結果核對。
+- **互換限制**　補測眼口外圈的 5,152 個三角面。由中性到 27 個控制的線性過渡全部通過。27 個控制兩兩直接互換共 351 組，其中 11 組途中有局部投影反轉。按最差進度重拍正斜面及相鄰進度的正面，未看到明顯破口。要用於動畫，仍須修正或改走已驗過的過渡，並在目標播放器重測。
+- **第 5 版**　這次曾有試作檔打開時已啟動所有表情。舊測試先歸零才量度，會漏掉這個錯誤。新版先檢查載入權重，亦可檢查兩個姿勢之間的局部摺疊、按指定強度拍照、隨轉角收起透眉及抑制臉部多餘描線。見[工具用法](blender-anime-reconstruction/references/tools.md)。
+
 ## 需要多少時間和額度
+
+### Codex 換角建模
+
+由改用新角色的指示起計，包括製作設定圖、建模、兩輪 AI 看圖及修訂。以下兩列都是由同一起點計算。
+
+| 截止點 | 經過時間 | 未快取輸入 token | 快取輸入 token | 輸出 token |
+|---|---:|---:|---:|---:|
+| 首次提供可直接開啟的 3D 預覽 | 1 小時 47 分 31 秒 | 2,661,770 | 147,342,145 | 471,923 |
+| 委託人確認版本 | 1 小時 51 分 04 秒 | 2,678,097 | 150,891,604 | 478,672 |
+
+- **同期帳戶讀數**　兩個截止點相對開工均增加 **9 個百分點**，來自同一個 7 日視窗的整數顯示。讀數涵蓋整個帳戶，可能有其他工作及更新延遲，無法單獨歸因或據此換算費用。
+- **任務統計**　Codex 持續模式，主對話加 17 名分批參與的助手及評審，同時最多三名助手。四個髮型分支使用 `max`，其餘助手使用 `high`。逐回應去重，未快取輸入按輸入總數扣除快取計算。重複讀取上下文也會累計。輸出已含推理。不同工具的快取及額度計法各異。
+- **邊界**　確認前仍在試另一個髮束方案，選用首次交出的版本。先前角色的工作、確認後的重建驗證、技能整理及發布另計。這些數字無法預測其他角色的用量。下次可按[工時及用量](blender-anime-reconstruction/references/retest.md#工時及用量)記錄。
+
+### Claude Code 首次換角建模
 
 以下是上面第一名角色由零建模的數字。
 
@@ -78,7 +103,7 @@
 | 電腦 | RTX 4090、Ryzen 9800X3D、Windows 11、Blender 5.2.2 |
 | 付費服務 | 沒有 |
 
-**額度是推算，不是官方讀數。** 開工前沒有記下讀數，所以用本機紀錄算出這次佔該週總用量的比例，再乘以 App 顯示的已用百分比。這些數字只來自 Claude Code。Codex 的時間和額度，以及 Claude 的其他方案，都未有紀錄。角色越複雜、修補輪數越多，用量越高。想知道自己的數字，開工前和完工後各看一次用量頁。
+**Claude Code 的額度數字來自推算。** 開工前沒有記下讀數，所以用本機紀錄算出這次佔該週總用量的比例，再乘以 App 顯示的已用百分比。這個推算只涵蓋該次 Claude Code 測試。角色越複雜、修補輪數越多，用量越高。想知道自己的數字，開工前和完工後各看一次用量頁。
 
 ## 安裝
 
@@ -108,13 +133,13 @@ npm install three@0.172 playwright-core
 把設定圖放進一個資料夾，然後在 Claude Code 說：
 
 ```text
-/blender-anime-reconstruction 用 D:\my-character 裏的設定圖從零建模，完成後記錄所需時間
+/blender-anime-reconstruction 用 D:\my-character 裏的設定圖從零建模，分別記錄到首次預覽、定稿和交件的時間及可取得的用量
 ```
 
 在 Codex 說：
 
 ```text
-$blender-anime-reconstruction 用 D:\my-character 裏的設定圖從零建模，完成後記錄所需時間
+$blender-anime-reconstruction 用 D:\my-character 裏的設定圖從零建模，分別記錄到首次預覽、定稿和交件的時間及可取得的用量
 ```
 
 設定圖越齊、越一致，結果越好。建議有：
@@ -137,7 +162,7 @@ $blender-anime-reconstruction 用 D:\my-character 裏的設定圖從零建模，
 ## 已知限制
 
 - 頭髮最弱。後斜面和正側面不及正面。這次馬尾根部偏闊，辮子比原圖鬆，側面裙褶偏直。
-- 表情精修只在一名角色試過。幾個表情同時開到最大，口或眼可能穿出皮膚。
+- 單獨精修既有角色表情只在一名角色試過。幾個表情同時開到最大，口或眼可能穿出皮膚。
 - 沒有做過骨架、物理和動作。
 - `.glb` 只帶形狀、貼圖和表情。兩段明暗、描線和眉毛透過瀏海要在引擎內另寫着色器，可參考 `assets/preview.mjs`。
 - 只在一部 Windows 電腦試過。每個角色的結果會不同。
@@ -158,7 +183,7 @@ $blender-anime-reconstruction 用 D:\my-character 裏的設定圖從零建模，
 
 | 誰 | 做了甚麼 |
 |---|---|
-| **ChatGPT**（Codex） | 先摸索出這套建模方法，並由自己的建模紀錄整理成第一版：多視圖配準與面形、髮束衣裝與手、重測規則，以及封存、比較、深度修正和髮束四個工具。上面示範用的設定圖，以及表情精修所用的角色底模和設定圖，也是它生成的 |
+| **ChatGPT**（Codex） | 先摸索出這套建模方法，並由自己的建模紀錄整理成第一版：多視圖配準與面形、髮束衣裝與手、重測規則，以及封存、比較、深度修正和髮束四個工具。上面示範用的設定圖，以及表情精修所用的角色底模和設定圖，也是它生成的。其後整理第 4 版臉部工具，換新角色作全身測試，再加入第 5 版驗收及用量記錄方法 |
 | **Claude**（Claude Code） | 用第一版換角色實測，再擴充成第二版：分工、畫面、毛病對照表，以及預覽、拍照、鏡位、減面和檢查工具。上面的示範角色也由它建模。第三版的表情精修一章和驗收工具，以 ChatGPT 做好的另一名角色作底試出 |
 | **cclodty** | 發起、提供素材和方向、安排兩邊測試、最後評分 |
 

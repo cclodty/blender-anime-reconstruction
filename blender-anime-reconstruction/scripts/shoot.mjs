@@ -2,6 +2,7 @@
 //   node shoot.mjs page.html outdir --views views.json [name …] [--zoom 2]
 //   node shoot.mjs page.html outdir --free "left=90,2,1.5,1.4" --free "top=0,80,1.5,1.4" [--size 800x800]      yaw, pitch, height (m), distance (m)[, sideways (m)]
 //   node shoot.mjs page.html outdir --review 1.47      height of the irises (m). Writes contact sheets sheet_*.png, the single pictures go to outdir/cells
+//   --weight 0.5  with --expr, set the selected key to this weight (0..1, default 1). Keep each batch in its own directory.
 //   --expr all | moods | 閉眼,微笑      every --free picture is taken once calm (left_calm.png) and once per shape key (left_閉眼.png)
 // The first two take [--mode toon|clay|wire|normal|mask], all three [--do "setExpr({blink:1})"] [--browser msedge|chrome]
 // Needs playwright-core in the folder you call it from (`npm install playwright-core`) and an installed Edge or Chrome. It downloads no browser.
@@ -13,6 +14,9 @@ import { pathToFileURL } from 'node:url';
 const { chromium } = createRequire(pathToFileURL(join(process.cwd(), 'x.js')))('playwright-core'), free = [], opt = { zoom: 2, mode: 'toon', size: '800x800', browser: 'msedge', free: [], do: [] }, args = process.argv.slice(2);
 for (let i = 0; i < args.length; i++) if (!args[i].startsWith('--')) free.push(args[i]); else { const k = args[i].slice(2), v = args[++i]; if (Array.isArray(opt[k])) opt[k].push(v); else opt[k] = v; }
 const [page, out, ...names] = free, jobs = [], stop = why => { console.error(why); process.exit(2); };
+const weight = Object.hasOwn(opt, 'weight') ? Number(opt.weight) : 1;
+if (Object.hasOwn(opt, 'weight') && (!opt.expr || !opt.weight?.trim() || !Number.isFinite(weight) || weight < 0 || weight > 1))
+  stop('--weight requires --expr and a number in [0,1]');
 if (opt.views) for (const [n, v] of Object.entries(JSON.parse(readFileSync(opt.views, 'utf8')))) {
   if (names.length && !names.includes(n)) continue; const [x, y, w, h] = v.crop;
   jobs.push([n, `lock(${v.yaw}, ${(x + w / 2 - v.u0) / v.scale}, ${(v.v0 - y - h / 2) / v.scale}, ${h / v.scale})`, Math.round(w * opt.zoom), Math.round(h * opt.zoom)]);
@@ -48,15 +52,26 @@ async function open() {
   await p.evaluate(`bare(); setMode(${JSON.stringify(opt.mode)}); ${opt.do.join(';')}; 0`); return p;
 }
 async function photo(p, js, width, height, path) { await p.setViewportSize({ width, height }); await p.evaluate(js + '; 0'); await p.waitForTimeout(250); await p.screenshot({ path }); }
+const written = new Set();
+function pictureName(name) {
+  // Keep the neutral frame even for a key called "calm". Treat case-only
+  // collisions alike on all platforms. Labels from the GLB are never paths.
+  const stem = name.normalize('NFC').replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').replace(/[ .]+$/g, '') || 'view';
+  const base = /^(?:con|nul|prn|aux|com\d|lpt\d)(?:\.|$)/i.test(stem) ? '_' + stem : stem;
+  let candidate = base;
+  for (let i = 2; written.has(candidate.toLowerCase()); i++) candidate = base + '__' + i;
+  written.add(candidate.toLowerCase());
+  return candidate;
+}
 try {
   for (const locked of [true, false]) {      // a locked camera changes the lens, so free pictures get a fresh page
     const some = jobs.filter(j => j[1].startsWith('lock') === locked); if (!some.length) continue;
     const p = await open(); let list = some;
     if (!locked && opt.expr) {      // the names go through the page, so a key that does not exist is an error and not a calm face
       const { keys, moods = keys } = await p.evaluate('info()'), want = opt.expr === 'all' ? keys : opt.expr === 'moods' ? moods : opt.expr.split(','), no = want.filter(k => !keys.includes(k)); if (no.length) throw new Error(`the model has no shape key ${no.join(', ')}. It has: ${keys.join(', ')}`);
-      list = some.flatMap(([n, js, w, h]) => ['', ...want].map(k => [`${n}_${k || 'calm'}`, `setExpr(${JSON.stringify(Object.fromEntries(keys.map(q => [q, +(q === k)])))}); ${js}`, w, h]));
+      list = some.flatMap(([n, js, w, h]) => ['', ...want].map(k => [`${n}_${k || 'calm'}`, `setExpr(${JSON.stringify(Object.fromEntries(keys.map(q => [q, q === k ? weight : 0])))}); ${js}`, w, h]));
     }
-    for (const [n, js, w, h] of list) { await photo(p, js, w, h, join(out, n + '.png')); console.log(n, `${w}x${h}`); }
+    for (const [n, js, w, h] of list) { const file = pictureName(n); await photo(p, js, w, h, join(out, file + '.png')); console.log(file, `${w}x${h}`); }
     await p.close();
   }
   if (opt.review !== undefined) {

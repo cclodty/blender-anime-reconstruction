@@ -11,6 +11,7 @@ Ink = darker than --dark (0..255). Black hair or cloth inside a box counts as in
 The number says how well the lines lie, not whether the face is alive. --sheets writes pictures: drawing red, model blue, both black.
 """
 import argparse
+import hashlib
 import json
 from pathlib import Path
 
@@ -33,6 +34,12 @@ def main():
     a.add_argument("views"), a.add_argument("parts"), a.add_argument("shots", nargs="+")
     a.add_argument("--dark", type=int, default=75), a.add_argument("--sheets"), a.add_argument("--out")
     o = a.parse_args()
+    if not 0 < o.dark <= 255:
+        a.error("need --dark in 1..255")
+    def digest(path):
+        return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    protocol = dict(views=digest(o.views), parts=digest(o.parts), dark=o.dark, far_px=FAR, images={}, sizes={})
+    fixed = {s: {} for s in o.shots}
     views, parts = (json.loads(Path(f).read_text("utf-8")) for f in (o.views, o.parts))
     table, shifts = {s: {} for s in o.shots}, {s: {} for s in o.shots}
     for view, boxes in parts.items():
@@ -40,12 +47,17 @@ def main():
             a.error(f"{view} is not in {o.views}")
         v, boxes = views[view], dict(boxes)
         reach, (x, y, w, h) = int(boxes.pop("shift", 0)), v["crop"]
+        if not boxes or not 0 <= reach < w:
+            a.error(f"{view}: need boxes and 0 <= shift < width")
+        protocol["images"][view] = digest(Path(o.views).parent / v["image"])
         for name, (l, t, r, b) in boxes.items():
             if not (x <= l < r <= x + w and y <= t < b <= y + h):
                 a.error(f"{view} {name}: the box leaves the crop {v['crop']}")
         for shots in o.shots:
             p = Image.open(Path(shots) / f"{view}.png").convert("L")
             z = p.width / w
+            if protocol["sizes"].setdefault(view, p.size) != p.size:
+                a.error(f"{view}: use identical shot dimensions across candidates")
             if abs(p.height / h - z) > .02 or z < 1:
                 a.error(f"{shots}/{view}.png is {p.size}, the crop is {w} x {h}")
             ref = Image.open(Path(o.views).parent / v["image"]).convert("L").crop((x, y, x + w, y + h)).resize(p.size, Image.LANCZOS)
@@ -63,6 +75,8 @@ def main():
                     one = np.minimum(away[s][ref[s]], FAR * z).mean()
                     two = np.minimum(to_ref[s][m[s]], FAR * z).mean() if m[s].any() else FAR * z
                     row[f"{view} {name}"] = round(float(one + two) / 2 / z, 2)
+                if d == 0:
+                    fixed[shots].update(row)
                 if best is None or sum(row.values()) < sum(best[0].values()) - 1e-9 or (sum(row.values()) == sum(best[0].values()) and abs(d) < abs(best[1])):
                     best = row, d, m
             table[shots].update(best[0])
@@ -80,7 +94,9 @@ def main():
     print("mean".ljust(wide), *[f"{mean[s]:12.2f}" for s in o.shots])
     print("shift used:", shifts)
     if o.out:
-        Path(o.out).write_text(json.dumps(dict(dark=o.dark, parts=table, mean=mean, shift=shifts), ensure_ascii=False, indent=1), "utf-8")
+        fixed_mean = {s: round(float(np.mean(list(t.values()))), 2) for s,t in fixed.items()}
+        Path(o.out).write_text(json.dumps(dict(dark=o.dark, parts=table, mean=mean, shift=shifts,
+            fixed_parts=fixed, fixed_mean=fixed_mean, protocol=protocol), ensure_ascii=False, indent=1), "utf-8")
 
 
 if __name__ == "__main__":
