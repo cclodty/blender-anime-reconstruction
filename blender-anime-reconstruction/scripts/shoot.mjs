@@ -2,6 +2,7 @@
 //   node shoot.mjs page.html outdir --views views.json [name …] [--zoom 2]
 //   node shoot.mjs page.html outdir --free "left=90,2,1.5,1.4" --free "top=0,80,1.5,1.4" [--size 800x800]      yaw, pitch, height (m), distance (m)[, sideways (m)]
 //   node shoot.mjs page.html outdir --review 1.47      height of the irises (m). Writes contact sheets sheet_*.png, the single pictures go to outdir/cells
+//   --expr all | moods | 閉眼,微笑      every --free picture is taken once calm (left_calm.png) and once per shape key (left_閉眼.png)
 // The first two take [--mode toon|clay|wire|normal|mask], all three [--do "setExpr({blink:1})"] [--browser msedge|chrome]
 // Needs playwright-core in the folder you call it from (`npm install playwright-core`) and an installed Edge or Chrome. It downloads no browser.
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
@@ -17,6 +18,7 @@ if (opt.views) for (const [n, v] of Object.entries(JSON.parse(readFileSync(opt.v
   jobs.push([n, `lock(${v.yaw}, ${(x + w / 2 - v.u0) / v.scale}, ${(v.v0 - y - h / 2) / v.scale}, ${h / v.scale})`, Math.round(w * opt.zoom), Math.round(h * opt.zoom)]);
 }
 for (const f of opt.free) { const [n, v] = f.split('='), [w, h] = opt.size.split('x').map(Number); jobs.push([n, `view([${v}], true)`, w, h]); }
+if (opt.expr && !opt.free.length) stop('--expr needs at least one --free camera');
 if (!page || !out || !jobs.length && opt.review === undefined) stop('nothing to photograph: give --views views.json, --free name=yaw,pitch,height,distance or --review eye-height');
 if (!existsSync(page)) stop(`page not found: ${page}`);
 if (!['toon', 'clay', 'wire', 'normal', 'mask'].includes(opt.mode)) stop('--mode toon, clay, wire, normal or mask');
@@ -49,15 +51,20 @@ async function photo(p, js, width, height, path) { await p.setViewportSize({ wid
 try {
   for (const locked of [true, false]) {      // a locked camera changes the lens, so free pictures get a fresh page
     const some = jobs.filter(j => j[1].startsWith('lock') === locked); if (!some.length) continue;
-    const p = await open(); for (const [n, js, w, h] of some) { await photo(p, js, w, h, join(out, n + '.png')); console.log(n, `${w}x${h}`); }
+    const p = await open(); let list = some;
+    if (!locked && opt.expr) {      // the names go through the page, so a key that does not exist is an error and not a calm face
+      const { keys, moods = keys } = await p.evaluate('info()'), want = opt.expr === 'all' ? keys : opt.expr === 'moods' ? moods : opt.expr.split(','), no = want.filter(k => !keys.includes(k)); if (no.length) throw new Error(`the model has no shape key ${no.join(', ')}. It has: ${keys.join(', ')}`);
+      list = some.flatMap(([n, js, w, h]) => ['', ...want].map(k => [`${n}_${k || 'calm'}`, `setExpr(${JSON.stringify(Object.fromEntries(keys.map(q => [q, +(q === k)])))}); ${js}`, w, h]));
+    }
+    for (const [n, js, w, h] of list) { await photo(p, js, w, h, join(out, n + '.png')); console.log(n, `${w}x${h}`); }
     await p.close();
   }
   if (opt.review !== undefined) {
-    const p = await open(), { size, low, keys } = await p.evaluate('info()'); if (!size || !keys) throw new Error('this page does not tell its measurements, make it with the onepage.mjs of this folder');
+    const p = await open(), { size, low, keys, moods = keys } = await p.evaluate('info()'); if (!size || !keys) throw new Error('this page does not tell its measurements, make it with the onepage.mjs of this folder');
     const top = low + size[1], eye = +opt.review;
     if (eye > top - .01 || eye < top / 2) throw new Error(`--review ${eye}: the irises cannot be there, the hair ends at ${top.toFixed(3)} m`);
     mkdirSync(join(out, 'cells'), { recursive: true });
-    for (const [name, columns, w, h, cameras, mode = 'toon', key = []] of reviewSet(top, eye, keys)) {
+    for (const [name, columns, w, h, cameras, mode = 'toon', key = []] of reviewSet(top, eye, moods)) {
       const cells = []; for (const [i, v] of cameras.entries()) {
         const path = join(out, 'cells', `${name}_${i + 1}.png`), rest = Object.fromEntries(keys.map(k => [k, +(k === key[i])]));
         await photo(p, `setMode('${mode}'); ${key.length ? `setExpr(${JSON.stringify(rest)}); ` : ''}view(${JSON.stringify(v)}, true)`, w, h, path); cells.push([path, key[i] ?? `轉 ${v[0]}　俯 ${v[1]}`]);
