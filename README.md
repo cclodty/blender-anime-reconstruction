@@ -2,13 +2,23 @@
 
 由動漫角色設定圖，從零建立可編輯的 Blender 角色和 GLB 的 AI 技能，**Claude Code 和 Codex 都可以安裝**。
 
-方法的前身和第一版由 **ChatGPT** 摸索和整理出來，之後由 **Claude** 換角色實測並擴充。詳見 [製作與鳴謝](#製作與鳴謝)。
+[安裝](#安裝)　·　[使用方法](#使用)　·　[時間與額度](#需要多少時間和額度)　·　[製作與鳴謝](#製作與鳴謝)
 
-*English: a skill for Claude Code and Codex (written in Traditional Chinese) that builds an editable Blender character and a GLB from anime character sheets. ChatGPT worked out the method and wrote the first version; Claude tested it on new characters and extended it. One measured run in Claude Code: 6 drawings, about 2 hours, about 3% of a weekly Max 5x limit (estimate), judged "usable after small repairs" by AI reviewers. Versions 4 and 5 add multi-view face fitting, illustrated eyes, default-weight and in-between checks. A separate Codex run took about 1 h 48 min to the first preview. The account-wide weekly meter moved by 9 percentage points during that interval. The examples have facial morphs and a static body.*
+## [羽澄・紙鶴郵便局](examples/hazumi/)
 
-![八個方向](docs/body.jpg)
+[![羽澄的 3D 定稿，包含全身、正面、斜面、側面和五個表情](examples/hazumi/Hazumi.png)](examples/hazumi/)
+
+**[離線 3D 試看 ZIP](https://github.com/cclodty/blender-anime-reconstruction/raw/refs/heads/main/examples/hazumi/Hazumi-viewer.zip)**　·　**[Blender 工程](https://github.com/cclodty/blender-anime-reconstruction/raw/refs/heads/main/examples/hazumi/Hazumi.blend)**　·　**[GLB 模型](https://github.com/cclodty/blender-anime-reconstruction/raw/refs/heads/main/examples/hazumi/Hazumi.glb)**
+
+下載試看 ZIP，解壓後雙擊 `Hazumi.html`，就能轉動模型、調校表情及比對原畫。身體保持站姿，臉部有八個預設和十九個單項控制。[查看六張設定圖、八個表情和同鏡位對照](examples/hazumi/)
+
+*English · Build an editable Blender character and a GLB from anime character sheets with Claude Code or Codex. [Download the offline 3D viewer](https://github.com/cclodty/blender-anime-reconstruction/raw/refs/heads/main/examples/hazumi/Hazumi-viewer.zip), extract the ZIP and open `Hazumi.html` in your browser. [Model files, reference sheets and comparisons](examples/hazumi/). The skill is written in Traditional Chinese.*
+
+方法及第一版由 ChatGPT（Codex）摸索和整理，之後由 Claude Code 換角色實測及擴充。今次由 [Codex](https://github.com/codex) 以六張全新設定圖製作羽澄，並把結果用於第 5 版驗收工具。首次試看用時 1 小時 47 分 31 秒。[查看換角實測](#hazumi-trial)
 
 ## 實測成果
+
+![馬尾角色的八個方向](docs/body.jpg)
 
 2026-12-25 在 Claude Code 用六張 ChatGPT 生成的設定圖（全身、頭部、頭髮、衣裝、飾物、細節）由零做出一名角色。沒有用舊模型或現成人體底模。
 
@@ -64,9 +74,11 @@
 
 </details>
 
+<a name="hazumi-trial"></a>
+
 ## 第 4、5 版及 Codex 換角實測
 
-第 4 版將截面、眼窩、口眼開孔、線條及虹膜貼圖整理成可以重用的工具。2026-12-25 再用 Codex 換一名新角色，由六張新生成的設定圖和空場景開始。沒有套用之前的角色網格或量尺。製作對話已有同類角色的經驗，這次屬換角測試。
+第 4 版將截面、眼窩、口眼開孔、線條及虹膜貼圖整理成可以重用的工具。2026-12-25 再用 Codex 製作[羽澄](examples/hazumi/)，由六張新生成的設定圖和空場景開始。沒有套用之前的角色網格或量尺。製作對話已有同類角色的經驗，這次屬換角測試。
 
 - **試看結果**　委託人看過互動版後評為 9／10。這是單一作品的主觀評價。兩輪共四名 AI 評審看過修訂前的靜態圖，都認為小修後可用。定稿沒有再交同一批評審評分。
 - **定稿**　高約 1.644 米，158 件網格，477,731 個三角面。八個表情預設及十九個單項控制。身體維持站姿。純側面無髮飾一側的髮尖較設定短。不同視圖的領巾畫法有差異，背面按全身圖處理。
@@ -91,7 +103,7 @@
 
 ### Claude Code 首次換角建模
 
-以下是上面第一名角色由零建模的數字。
+以下是 Claude Code 製作馬尾角色時記錄的數字。
 
 | 項目 | 數字 |
 |---|---|
@@ -161,7 +173,7 @@ $blender-anime-reconstruction 用 D:\my-character 裏的設定圖從零建模，
 
 ## 已知限制
 
-- 頭髮最弱。後斜面和正側面不及正面。這次馬尾根部偏闊，辮子比原圖鬆，側面裙褶偏直。
+- 不同角度的頭髮還原度有差異。Claude Code 全身實測的馬尾根部偏闊，辮子比原圖鬆，側面裙褶偏直。
 - 單獨精修既有角色表情只在一名角色試過。幾個表情同時開到最大，口或眼可能穿出皮膚。
 - 沒有做過骨架、物理和動作。
 - `.glb` 只帶形狀、貼圖和表情。兩段明暗、描線和眉毛透過瀏海要在引擎內另寫着色器，可參考 `assets/preview.mjs`。
@@ -175,18 +187,19 @@ $blender-anime-reconstruction 用 D:\my-character 裏的設定圖從零建模，
 | `blender-anime-reconstruction/SKILL.md` | 製作次序、停手準則、實測依據 |
 | `…/references/` | 分工、配準與面形、表情精修、頭髮衣裝與手、畫面、毛病對照表、驗收、工具用法 |
 | `…/scripts/`、`…/assets/` | 對照、拍照、髮束、減面、表情驗收、匿名評審、檢查和預覽工具 |
-| `docs/` | 上面的示範圖 |
+| [`examples/hazumi/`](examples/hazumi/) | 羽澄的設定圖、試模圖、表情、同鏡位對照、Blender 工程、GLB 和離線試看 ZIP |
+| `docs/` | Claude Code 全身實測的示範圖 |
 
-示範角色的模型檔和製作程式不在這個倉庫。
+公開的模型是羽澄。馬尾角色的模型及個別角色的製作程式沒有收錄。
 
 ## 製作與鳴謝
 
 | 誰 | 做了甚麼 |
 |---|---|
-| **ChatGPT**（Codex） | 先摸索出這套建模方法，並由自己的建模紀錄整理成第一版：多視圖配準與面形、髮束衣裝與手、重測規則，以及封存、比較、深度修正和髮束四個工具。上面示範用的設定圖，以及表情精修所用的角色底模和設定圖，也是它生成的。其後整理第 4 版臉部工具，換新角色作全身測試，再加入第 5 版驗收及用量記錄方法 |
-| **Claude**（Claude Code） | 用第一版換角色實測，再擴充成第二版：分工、畫面、毛病對照表，以及預覽、拍照、鏡位、減面和檢查工具。上面的示範角色也由它建模。第三版的表情精修一章和驗收工具，以 ChatGPT 做好的另一名角色作底試出 |
+| **ChatGPT**（OpenAI [Codex](https://github.com/codex)） | 先摸索出這套建模方法，並由自己的建模紀錄整理成第一版：多視圖配準與面形、髮束衣裝與手、重測規則，以及封存、比較、深度修正和髮束四個工具。上面示範用的設定圖，以及表情精修所用的角色底模和設定圖，也是它生成的。其後整理第 4 版臉部工具，製作羽澄的設定圖、模型及互動預覽，再加入第 5 版驗收及用量記錄方法 |
+| **Claude**（Claude Code） | 用第一版換角色實測，再擴充成第二版：分工、畫面、毛病對照表，以及預覽、拍照、鏡位、減面和檢查工具。馬尾示範角色亦由它建模。第三版的表情精修一章和驗收工具，以 ChatGPT 做好的另一名角色作底試出 |
 | **cclodty** | 發起、提供素材和方向、安排兩邊測試、最後評分 |
 
 ## 授權
 
-[MIT](LICENSE)。可以自由使用、修改和商用，保留版權聲明就可以。預覽工具會把 three.js（MIT）嵌入你產生的網頁，three.js 本身不隨附。
+[MIT](LICENSE)。可以自由使用、修改和商用，保留版權聲明就可以。羽澄的離線預覽已嵌入 three.js（MIT）及其授權聲明。用技能製作其他角色的預覽時，請依安裝步驟另備 three.js。
